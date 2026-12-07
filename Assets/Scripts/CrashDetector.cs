@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,25 +7,27 @@ public class CrashDetector : MonoBehaviour
     [SerializeField] ParticleSystem crashEffect;
     [SerializeField] AudioClip crashSFX;
 
-
     bool hasCrashed = false;
-
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-       if(collision.tag == "Ground" && !hasCrashed)
+        if (collision.CompareTag("Ground") && !hasCrashed)
         {
             hasCrashed = true;
-            FindObjectOfType<PlayerControlller>().DisableControls();
-            crashEffect.Play();
-            GetComponent<AudioSource>().PlayOneShot(crashSFX);
-            Invoke("ReloadScene", loadDelay);
+            FindAnyObjectByType<PlayerControlller>()?.DisableControls();
+            GetComponent<TrickTracker>()?.ResetAirRotation();
+            CompetitiveGameManager.Instance?.NotifyCrash();
+
+            if (crashEffect != null) crashEffect.Play();
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null && crashSFX != null) audio.PlayOneShot(crashSFX);
+
+            Invoke(nameof(ReloadScene), loadDelay);
         }
     }
 
-
     void ReloadScene()
     {
-        SceneManager.LoadScene(0);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }
