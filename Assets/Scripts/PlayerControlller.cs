@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class PlayerControlller : MonoBehaviour
 {
-    [SerializeField] float torqueAmount = 1f;
+    [SerializeField] float torqueAmount = 10f;
     [SerializeField] float boostSpeed = 30f;
     [SerializeField] float baseSpeed = 20f;
 
@@ -12,11 +12,14 @@ public class PlayerControlller : MonoBehaviour
     SurfaceEffector2D surfaceEffector2D;
     bool canMove = true;
     float turboMultiplier = 1f;
+    float spinInput;
+    float defaultAngularDamping;
     Coroutine turboCoroutine;
 
     void Start()
     {
         rb2d = GetComponent<Rigidbody2D>();
+        defaultAngularDamping = rb2d != null ? rb2d.angularDamping : 15f;
         surfaceEffector2D = FindAnyObjectByType<SurfaceEffector2D>();
 
         if (GetComponent<TrickTracker>() == null)
@@ -29,16 +32,35 @@ public class PlayerControlller : MonoBehaviour
 
     void Update()
     {
-        if (canMove)
+        if (!canMove)
         {
-            RotatePlayer();
-            RespondToBoost();
+            spinInput = 0f;
+            return;
+        }
+
+        ReadSpinInput();
+        RespondToBoost();
+    }
+
+    void FixedUpdate()
+    {
+        if (!canMove || rb2d == null) return;
+
+        if (Mathf.Abs(spinInput) > 0.01f)
+        {
+            rb2d.angularDamping = 2f;
+            rb2d.AddTorque(spinInput * torqueAmount * 3f);
+        }
+        else
+        {
+            rb2d.angularDamping = defaultAngularDamping;
         }
     }
 
     public void DisableControls()
     {
         canMove = false;
+        spinInput = 0f;
     }
 
     public void ApplyTurboBoost(float multiplier, float duration)
@@ -58,16 +80,14 @@ public class PlayerControlller : MonoBehaviour
         turboCoroutine = null;
     }
 
-    private void RotatePlayer()
+    private void ReadSpinInput()
     {
-        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))
-        {
-            rb2d.AddTorque(torqueAmount);
-        }
-        else if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))
-        {
-            rb2d.AddTorque(-torqueAmount);
-        }
+        bool left = Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A);
+        bool right = Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D);
+
+        if (left && !right) spinInput = 1f;
+        else if (right && !left) spinInput = -1f;
+        else spinInput = 0f;
     }
 
     void RespondToBoost()
